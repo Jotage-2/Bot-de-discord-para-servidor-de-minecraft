@@ -32,7 +32,7 @@ stop_world() {
         if ! port_open; then
             # screen can exit with status 1 after a normal Minecraft stop.
             # Preserve crash reporting unless this was an intentional stop.
-            systemctl reset-failed "$service"
+            systemctl reset-failed "$service" || true
             return 0
         fi
         sleep 1
@@ -41,10 +41,38 @@ stop_world() {
     exit 1
 }
 
+start_world() {
+    for attempt in 1 2; do
+        if systemctl start "$service"; then
+            for _ in $(seq 1 90); do
+                if systemctl is-active --quiet "$service" && port_open; then
+                    return 0
+                fi
+                if ! systemctl is-active --quiet "$service"; then
+                    break
+                fi
+                sleep 1
+            done
+        fi
+        # Retry once if the unit failed during startup. Do not interrupt a
+        # healthy but slow Paper process that has not opened its port yet.
+        if systemctl is-active --quiet "$service" || port_open; then
+            echo "$world sigue arrancando, pero el puerto $port no respondió a tiempo." >&2
+            return 1
+        fi
+        if [[ $attempt == 1 ]]; then
+            systemctl stop "$service" || true
+            systemctl reset-failed "$service" || true
+            sleep 2
+        fi
+    done
+    echo "$world no pudo arrancar; comprueba journalctl -u $service." >&2
+    return 1
+}
+
 case "$action" in
     start)
-        systemctl start "$service"
-        systemctl is-active --quiet "$service"
+        start_world
         echo "Iniciado $world."
         ;;
     stop)
@@ -66,8 +94,7 @@ case "$action" in
             fi
         done
         echo "Mundo anterior archivado en $backup"
-        systemctl start "$service"
-        systemctl is-active --quiet "$service"
+        start_world
         echo "Regeneración iniciada para $world."
         ;;
 esac

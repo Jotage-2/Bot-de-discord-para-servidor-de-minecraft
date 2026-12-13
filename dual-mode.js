@@ -231,7 +231,7 @@ function createDualMode(env, api) {
                         LABELS[worldKey] + ". Comprueba /status más tarde; la disponibilidad del puerto no confirma que el mundo ya se haya borrado.");
                     return;
                 }
-                const ready = await api.waitOnline(180000, config.worlds[worldKey].port);
+                const ready = await api.waitOnline(300000, config.worlds[worldKey].port);
                 await interaction.editReply(ready
                     ? "✅ " + LABELS[worldKey] + " listo en " + config.host + ":" + config.worlds[worldKey].port
                     : "⚠️ Azure aceptó la orden, pero " + LABELS[worldKey] + " aún no responde. Consulta /status.");

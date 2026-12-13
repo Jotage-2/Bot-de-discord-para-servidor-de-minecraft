@@ -147,7 +147,13 @@ def update(world, version, mode):
         stopped = True
         if not wait_port(port, False, 60):
             raise RuntimeError("El puerto sigue abierto; no se tocaron archivos del mundo.")
-        run("systemctl", "reset-failed", service)
+        # A stopped server can already be in a failed state (for example when
+        # screen exits during ExecStop). Clearing that state is best effort:
+        # failure here must not strand a previously running world offline.
+        reset_result = run("systemctl", "reset-failed", service, check=False)
+        if reset_result.returncode:
+            print(f"Aviso: no se pudo limpiar el estado de {service}: "
+                  f"{reset_result.stderr.strip()}", file=sys.stderr)
 
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         backup = Path("/home/azureuser/minecraft-backups") / world / f"version-{stamp}-{os.getpid()}"
